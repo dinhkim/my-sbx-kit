@@ -27,7 +27,7 @@ sbx create --name box sbx/shell:1.1.0 -p 3000:3000 \
 | Network policy | Install phase: Debian repos, mise, openchamber.dev. Runtime: GitHub/Copilot, OpenRouter, Cloudflare, QwenCloud, opencode.ai, models.dev, OpenChamber, and search/browser-tool APIs |
 | Managed credentials | Optional `GITHUB_TOKEN`, `OPENROUTER_API_KEY`, `CLOUDFLARE_API_TOKEN`, `QWENCLOUD_API_KEY` — injected as `Bearer` headers on the matching domains |
 | Agent context | Writes an `AGENTS.md` into `~/.config/opencode` telling the agent that provider keys are proxy-managed sentinels |
-| Startup | Background `apt update`, fixes config permissions, installs Node 24 via mise, installs OpenChamber |
+| Startup | Background `apt update`, fixes config permissions, installs Node 24 via mise, installs OpenChamber, and starts it (`--lan`) in the background with a random UI password persisted in `~/.config/openchamber/ui-password` |
 
 ## Secrets
 

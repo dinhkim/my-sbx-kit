@@ -175,7 +175,7 @@ capabilities:
           background: true
           description: Update apt package cache in background
         - command: |
-            set -e 
+            set -e
             chown agent:agent /home/agent/.config
 
           user: "0"
@@ -193,3 +193,50 @@ capabilities:
 
           user: "agent"
           description: Install OpenChamber
+        - command: |
+            set -e
+            # The launcher script is provided via lifecycle `files` (written at
+            # start, before the entrypoint). Background so the OpenChamber
+            # server does not block boot.
+            exec /home/agent/openchamber.sh
+          user: "agent"
+          background: true
+          env: [GITHUB_TOKEN, OPENROUTER_API_KEY, CLOUDFLARE_API_TOKEN, QWENCLOUD_API_KEY]
+          description: Start OpenChamber (LAN) in background
+
+      files:
+        - path: /home/agent/openchamber.sh
+          mode: "0755"
+          description: OpenChamber launcher script
+          content: |
+            #!/usr/bin/env bash
+            # OpenChamber launcher. Started by a lifecycle startup hook on every boot.
+            set -euo pipefail
+
+            # The sandbox injects git config via GIT_CONFIG_* env vars
+            # (GIT_CONFIG_COUNT + GIT_CONFIG_KEY_n/GIT_CONFIG_VALUE_n), which adds
+            # an `include.path`. OpenChamber's simple-git does not understand that
+            # injection and conflicts with it, so drop it before starting.
+            unset GIT_CONFIG_COUNT
+
+            # UI password: generate a random one once, store it on the persistent
+            # openchamber volume, and reuse it on later boots so the UI password
+            # is stable across restarts.
+            PASS_FILE="$HOME/.config/openchamber/ui-password"
+            if [ -s "$PASS_FILE" ]; then
+              OPENCHAMBER_UI_PASSWORD="$(cat "$PASS_FILE")"
+            else
+              if command -v openssl >/dev/null 2>&1; then
+                OPENCHAMBER_UI_PASSWORD="$(openssl rand -hex 16)"
+              else
+                OPENCHAMBER_UI_PASSWORD="$(head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+              fi
+              mkdir -p "$HOME/.config/openchamber"
+              printf '%s' "$OPENCHAMBER_UI_PASSWORD" > "$PASS_FILE"
+              chmod 600 "$PASS_FILE"
+            fi
+            export OPENCHAMBER_UI_PASSWORD
+
+            echo "[openchamber] OPENCHAMBER_UI_PASSWORD=***${OPENCHAMBER_UI_PASSWORD: -4}"
+
+            exec openchamber --lan
