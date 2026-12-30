@@ -1,0 +1,21 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      runtime:
+        allow:
+          - api.cloudflare.com
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: Cloudflare API access
+    config:
+      service: cloudflare
+      phase: runtime
+      apiKey:
+        name: CLOUDFLARE_API_TOKEN
+        proxyManaged: true
+        inject:
+          - {domain: api.cloudflare.com, header: Authorization, format: Bearer %s}

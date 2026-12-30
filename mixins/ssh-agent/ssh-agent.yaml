@@ -1,0 +1,12 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+
+capabilities:
+  - type: com.docker.sandbox/ssh-agent@1
+    description: Use the user's SSH keys during install and runtime
+    config:
+      phase: runtime
+      unrestricted: false
+      sign: [git]
+      authenticate: [git@github.com]

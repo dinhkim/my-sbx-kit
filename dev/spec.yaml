@@ -1,0 +1,195 @@
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
+kind: mixin
+displayName: My Dev kit
+
+requires:
+  - mise
+
+capabilities:
+  - type: com.docker.sandbox/long-running@1
+  # - type: com.docker.sandbox/auto-restart@1
+
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.local/share/opencode
+      tmpfs: false
+      mode: "0755"
+
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.config/opencode
+      tmpfs: false
+      mode: "0755"
+
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.config/openchamber
+      tmpfs: false
+      mode: "0700"
+
+  - type: com.docker.sandbox/ssh-agent@1
+    description: Use the user's SSH keys during install and runtime
+    config:
+      phase: runtime
+      unrestricted: false
+      sign: [git]
+      authenticate: [git@github.com]
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - deb.debian.org
+          - security.debian.org
+          - mise-version.jdx.dev
+          - openchamber.dev
+
+      runtime:
+        allow:
+          # Debian package repositories for apt-get install and updates
+          - deb.debian.org
+          - security.debian.org
+          # github
+          - api.business.githubcopilot.com
+          - api.enterprise.githubcopilot.com
+          - api.github.com
+          - api.githubcopilot.com
+          - api.individual.githubcopilot.com
+          - copilot.github.com
+          - github.com
+          - raw.githubusercontent.com
+          - "*.githubusercontent.com"
+          - codeload.github.com
+          # openrouter
+          - openrouter.ai
+          # opencode
+          - opencode.ai
+          - "*.opencode.ai"
+          # cloudflare
+          - api.cloudflare.com
+          - developers.cloudflare.com
+          # qwencloud
+          - token-plan.maas.qwencloudapi.com
+          # browser tool
+          - agent.tinyfish.ai
+          - mcp.firecrawl.dev
+          - api.tavily.com
+          - mcp.exa.ai
+          - search.parallel.ai
+          # mise
+          - mise-version.jdx.dev
+          # AI model
+          - models.dev
+          # openchamber
+          - openchamber.dev
+          - "*.openchamber.dev"
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    config:
+      apiKey:
+          inject:
+              - domain: api.business.githubcopilot.com
+                format: Bearer %s
+                header: Authorization
+              - domain: api.enterprise.githubcopilot.com
+                format: Bearer %s
+                header: Authorization
+              - domain: api.github.com
+                format: Bearer %s
+                header: Authorization
+              - domain: api.githubcopilot.com
+                format: Bearer %s
+                header: Authorization
+              - domain: api.individual.githubcopilot.com
+                format: Bearer %s
+                header: Authorization
+              - domain: copilot.github.com
+                format: Bearer %s
+                header: Authorization
+              - domain: github.com
+                format: Bearer %s
+                header: Authorization
+              - domain: raw.githubusercontent.com
+                format: Bearer %s
+                header: Authorization
+          name: GITHUB_TOKEN
+          proxyManaged: true
+      phase: runtime
+      service: github
+    description: GitHub and Copilot access
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: OpenRouter API access
+    config:
+      service: openrouter
+      phase: runtime
+      apiKey:
+        name: OPENROUTER_API_KEY
+        proxyManaged: true
+        inject:
+          - {domain: openrouter.ai, header: Authorization, format: Bearer %s}
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: Cloudflare API access
+    config:
+      service: cloudflare
+      phase: runtime
+      apiKey:
+        name: CLOUDFLARE_API_TOKEN
+        proxyManaged: true
+        inject:
+          - {domain: api.cloudflare.com, header: Authorization, format: Bearer %s}
+
+  - type: com.docker.sandbox/credential@1
+    optional: true
+    description: QwenCloud Token Plan API access
+    config:
+      service: qwencloud
+      phase: runtime
+      apiKey:
+        name: QWENCLOUD_API_KEY
+        proxyManaged: true
+        inject:
+          - {domain: token-plan.maas.qwencloudapi.com, header: Authorization, format: Bearer %s}
+
+  - type: com.docker.sandbox/agent-context@1
+    optional: true
+    config:
+      content: |
+          # OpenChamber
+
+          This sandbox runs OpenChamber, a multi-provider coding agent. Provider keys
+          are proxy-managed sentinels.
+      directory: /home/agent/.config/opencode
+      filename: AGENTS.md
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      startup:
+        - command: [sh, -c, "command -v apt-get > /dev/null 2>&1 && (apt-get update -qq -y > /dev/null 2>&1 || true)"]
+          user: "0"
+          background: true
+          description: Update apt package cache in background
+        - command: |
+            set -e 
+            chown agent:agent /home/agent/.config
+
+          user: "0"
+          description: Fix permission of /home/agent/.config folder
+        - command: |
+            set -e
+            if ! command -v "mise" >/dev/null 2>&1; then
+              printf 'Error: mise is required but not installed.\n' >&2
+              exit 1
+            fi
+
+            mise use -g node@24
+
+            curl -fsSL https://openchamber.dev/install | bash
+
+          user: "agent"
+          description: Install OpenChamber
